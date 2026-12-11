@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Strict 52-Card Voice Controller</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    background-color: #090d0b;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  a[href*="netlify.com"],
+  [class*="powered-by-netlify"],
+  [id*="powered-by-netlify"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* --- 1. PERFORMER HANDS-FREE VOICE VIEW --- */
+  #performer-view {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    width: 100%;
+    position: relative;
+    background: #090d0b;
+  }
+
+  .subtle-hint {
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.22);
+    text-transform: uppercase;
+    pointer-events: none;
+    text-align: center;
+    padding: 0 20px;
+  }
+
+  #status-pixel {
+    position: fixed;
+    bottom: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: transparent;
+    transition: background-color 0.2s;
+    z-index: 20;
+  }
+
+  /* --- 2. SPECTATOR STRAIGHT-LINE SPREAD & PROJECT SCREEN (?mode=view) --- */
+  #spectator-view {
+    display: none;
+    height: 100%;
+    width: 100%;
+    background: radial-gradient(ellipse at center, #1b4d3e 0%, #0d2b22 70%, #061712 100%);
+    position: relative;
+    perspective: 1400px;
+    overflow: hidden;
+  }
+
+  .table-felt-texture {
+    position: absolute;
+    inset: 0;
+    opacity: 0.15;
+    background-image: radial-gradient(#ffffff 0.5px, transparent 0.5px);
+    background-size: 12px 12px;
+    pointer-events: none;
+  }
+
+  .status-banner {
+    position: absolute;
+    top: 28px;
+    width: 100%;
+    text-align: center;
+    font-size: 0.95rem;
+    letter-spacing: 1.5px;
+    color: rgba(255, 255, 255, 0.8);
+    text-transform: uppercase;
+    z-index: 5;
+    transition: opacity 0.4s ease;
+  }
+
+  #deck-line {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    width: 100%;
+    height: 140px;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card-item {
+    position: absolute;
+    width: 56px;
+    height: 82px;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: -2px 4px 10px rgba(0, 0, 0, 0.55);
+    transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  @keyframes cardShake {
+    0%   { transform: translate3d(var(--bx, 0px), 0px, 20px) rotateZ(0deg) scale(1.08); }
+    20%  { transform: translate3d(calc(var(--bx, 0px) - 5px), -3px, 30px) rotateZ(-4deg) scale(1.12); }
+    40%  { transform: translate3d(calc(var(--bx, 0px) + 5px), 2px, 30px) rotateZ(4deg) scale(1.12); }
+    60%  { transform: translate3d(calc(var(--bx, 0px) - 4px), -2px, 35px) rotateZ(-3deg) scale(1.14); }
+    80%  { transform: translate3d(calc(var(--bx, 0px) + 4px), 2px, 35px) rotateZ(3deg) scale(1.14); }
+    100% { transform: translate3d(var(--bx, 0px), 0px, 25px) rotateZ(0deg) scale(1.12); }
+  }
+
+  .card-shaking {
+    transition: none !important;
+    animation: cardShake 0.55s ease-in-out infinite;
+    z-index: 998 !important;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 215, 0, 0.35) !important;
+  }
+
+  .card-back {
+    position: absolute;
+    inset: 0;
+    border-radius: 5px;
+    background: #ffffff;
+    padding: 3px;
+    backface-visibility: hidden;
+  }
+  .card-back-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 3px;
+    background-color: #8b1e24;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 2px, transparent 2px, transparent 5px),
+      repeating-linear-gradient(-45deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 2px, transparent 2px, transparent 5px);
+    border: 1px solid #f5d0d2;
+  }
+
+  .card-front {
+    position: absolute;
+    inset: 0;
+    border-radius: 5px;
+    background: #fdfdfd;
+    backface-visibility: hidden;
+    transform: rotateY(180deg);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 5px;
+    font-family: "Georgia", serif;
+    box-shadow: inset 0 0 8px rgba(0,0,0,0.08);
+  }
+
+  .suit-red { color: #d41920; }
+  .suit-black { color: #1a1a1a; }
+
+  .corner-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    align-self: flex-start;
+  }
+  .corner-bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+  .rank-txt { font-size: 13px; font-weight: bold; }
+  .suit-txt { font-size: 11px; }
+  .center-pip {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 28px;
+  }
+
+  .dimmed-card {
+    opacity: 0.32;
+    filter: brightness(0.65);
+  }
+
+  .chosen-card-active {
+    z-index: 999 !important;
+    box-shadow: 0 22px 45px rgba(0, 0, 0, 0.85), 0 0 25px rgba(255, 215, 0, 0.35) !important;
+  }
+</style>
+</head>
+<body>
+
+  <!-- PERFORMER VIEW: VOICE ONLY -->
+  <div id="performer-view">
+    <div class="subtle-hint" id="voice-status">Listening...</div>
+  </div>
+
+  <!-- SPECTATOR VIEW: OPENED WITH ?mode=view -->
+  <div id="spectator-view">
+    <div class="table-felt-texture"></div>
+    <div class="status-banner" id="banner-text">52 Cards Spread in Line...</div>
+    <div id="deck-line"></div>
+  </div>
+
+  <div id="status-pixel"></div>
+
+<script>
+  const CHANNEL_ID = "mentalist_deck_live_98472";
+  const NTFY_URL = `https://ntfy.sh/${CHANNEL_ID}`;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const isSpectator = urlParams.get('mode') === 'view';
+
+  const SUITS = [
+    { code: 'S', symbol: '♠', color: 'suit-black', name: 'Spades' },
+    { code: 'H', symbol: '♥', color: 'suit-red',   name: 'Hearts' },
+    { code: 'C', symbol: '♣', color: 'suit-black', name: 'Clubs' },
+    { code: 'D', symbol: '♦', color: 'suit-red',   name: 'Diamonds' }
+  ];
+  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+  const VALID_52_CARDS = new Set();
+  SUITS.forEach(s => RANKS.forEach(r => VALID_52_CARDS.add(`${r}-${s.code}`)));
+
+  const pixel = document.getElementById('status-pixel');
+  const voiceStatus = document.getElementById('voice-status');
+  let lastLockTime = 0;
+  const COOLDOWN_MS = 1500;
+
+  function flashPixel(color) {
+    pixel.style.backgroundColor = color;
+    setTimeout(() => { pixel.style.backgroundColor = 'transparent'; }, 700);
+  }
+
+  function sendCardToCloud(cardCode) {
+    if (!VALID_52_CARDS.has(cardCode)) return;
+
+    const now = Date.now();
+    if ((now - lastLockTime) < COOLDOWN_MS) return;
+    lastLockTime = now;
+
+    fetch(NTFY_URL, {
+      method: 'POST',
+      body: JSON.stringify({ card: cardCode, ts: now })
+    })
+    .then(() => {
+      flashPixel('#007aff');
+      if (!isSpectator && voiceStatus) {
+        voiceStatus.innerText = `SENT: ${cardCode}`;
+      }
+    })
+    .catch(err => console.error(err));
+  }
+
+  function parseStrict52Card(transcript) {
+    const raw = transcript.toLowerCase();
+    const cleaned = raw.replace(/[^a-z0-9\u0D00-\u0D7F\s]/g, ' ');
+    const tokens = cleaned.split(/\s+/).filter(Boolean);
+
+    let foundSuit = null;
+    if (/\b(hearts?|hart|ഹാർട്ട്|ഹാർട്ട്സ്)\b/i.test(cleaned)) {
+      foundSuit = 'H';
+    } else if (/\b(diamonds?|diamond|ഡയമണ്ട്|ഡയമണ്ട്സ്)\b/i.test(cleaned)) {
+      foundSuit = 'D';
+    } else if (/\b(clubs?|club|ക്ലബ്|ക്ലബ്ബ്|ക്ലബ്സ്)\b/i.test(cleaned)) {
+      foundSuit = 'C';
+    } else if (/\b(spades?|spade|സ്പേഡ്|സ്പേഡ്സ്)\b/i.test(cleaned)) {
+      foundSuit = 'S';
+    }
+
+    if (!foundSuit) return null;
+
+    const rankTokenMap = {
+      'a': 'A', 'ace': 'A', 'ഏസ്': 'A',
+      '2': '2', 'two': '2', 'രണ്ട്': '2', 'രണ്ടു': '2',
+      '3': '3', 'three': '3', 'മൂന്ന്': '3', 'മൂന്നു': '3',
+      '4': '4', 'four': '4', 'നാല്': '4', 'നാലു': '4',
+      '5': '5', 'five': '5', 'അഞ്ച്': '5', 'അഞ്ചു': '5',
+      '6': '6', 'six': '6', 'ആറ്': '6', 'ആറു': '6',
+      '7': '7', 'seven': '7', 'ഏഴ്': '7', 'ഏഴു': '7',
+      '8': '8', 'eight': '8', 'എട്ട്': '8', 'എട്ടു': '8',
+      '9': '9', 'nine': '9', 'ഒൻപത്': '9', 'ഒമ്പത്': '9',
+      '10': '10', 'ten': '10', 'പത്ത്': '10', 'പത്തു': '10',
+      'j': 'J', 'jack': 'J', 'ജാക്ക്': 'J',
+      'q': 'Q', 'queen': 'Q', 'ക്വീൻ': 'Q', 'റാണി': 'Q',
+      'k': 'K', 'king': 'K', 'കിംഗ്': 'K', 'രാജാവ്': 'K'
+    };
+
+    let foundRank = null;
+    for (const tok of tokens) {
+      if (rankTokenMap[tok]) {
+        foundRank = rankTokenMap[tok];
+        break;
+      }
+    }
+
+    if (!foundRank) return null;
+
+    const candidateCode = `${foundRank}-${foundSuit}`;
+    return VALID_52_CARDS.has(candidateCode) ? candidateCode : null;
+  }
+
+  function initVoiceRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      if (!isSpectator && voiceStatus) voiceStatus.innerText = 'Voice Not Supported';
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    let shouldListen = true;
+    let isRunning = false;
+    let restartTimer = null;
+
+    function safeStart() {
+      clearTimeout(restartTimer);
+      if (!shouldListen || isRunning) return;
+      try {
+        recognition.start();
+      } catch (e) {}
+    }
+
+    recognition.onstart = () => {
+      isRunning = true;
+      if (!isSpectator && voiceStatus && !voiceStatus.innerText.startsWith('SENT:')) {
+        voiceStatus.innerText = 'Listening...';
+      }
+    };
+
+    recognition.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const phrase = event.results[i][0].transcript;
+        const cardCode = parseStrict52Card(phrase);
+        if (cardCode) {
+          sendCardToCloud(cardCode);
+        }
+      }
+    };
+
+    recognition.onerror = (e) => {
+      isRunning = false;
+      if (!isSpectator && voiceStatus && e.error === 'not-allowed') {
+        voiceStatus.innerText = 'Tap if Mic Blocked';
+      }
+    };
+
+    recognition.onend = () => {
+      isRunning = false;
+      if (shouldListen) {
+        restartTimer = setTimeout(safeStart, 200);
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && shouldListen) {
+        safeStart();
+      }
+    });
+
+    safeStart();
+
+    document.addEventListener('click', () => {
+      safeStart();
+    }, { once: true });
+  }
+
+  if (!isSpectator) {
+    document.getElementById('performer-view').style.display = 'flex';
+    initVoiceRecognition();
+  }
+
+  if (isSpectator) {
+    document.getElementById('spectator-view').style.display = 'block';
+    const deckLine = document.getElementById('deck-line');
+    const banner = document.getElementById('banner-text');
+
+    let fullDeck = [];
+    SUITS.forEach(s => {
+      RANKS.forEach(r => {
+        fullDeck.push({ rank: r, suit: s, code: `${r}-${s.code}` });
+      });
+    });
+
+    fullDeck.sort(() => Math.random() - 0.5);
+
+    const cardObjects = {};
+    const totalCards = fullDeck.length;
+    const spreadWidth = Math.min(window.innerWidth * 0.90, 680);
+
+    fullDeck.forEach((card, index) => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'card-item';
+      cardEl.dataset.code = card.code;
+
+      const progress = (index / (totalCards - 1)) - 0.5;
+      const baseX = progress * spreadWidth;
+      const baseY = 0;
+
+      cardEl.style.setProperty('--bx', `${baseX}px`);
+      cardEl.style.transform = `translate3d(${baseX}px, ${baseY}px, 0px) rotateY(0deg) scale(1)`;
+      cardEl.style.zIndex = index + 1;
+
+      cardEl.innerHTML = `
+        <div class="card-back"><div class="card-back-inner"></div></div>
+        <div class="card-front ${card.suit.color}">
+          <div class="corner-top">
+            <span class="rank-txt">${card.rank}</span>
+            <span class="suit-txt">${card.suit.symbol}</span>
+          </div>
+          <div class="center-pip">${card.suit.symbol}</div>
+          <div class="corner-bottom">
+            <span class="rank-txt">${card.rank}</span>
+            <span class="suit-txt">${card.suit.symbol}</span>
+          </div>
+        </div>
+      `;
+
+      deckLine.appendChild(cardEl);
+      cardObjects[card.code] = { el: cardEl, baseX: baseX, baseY: baseY };
+    });
+
+    let shakeTimer = null;
+    let moveForwardTimer = null;
+    let flipBigTimer = null;
+
+    function resetSpread() {
+      banner.innerText = "52 Cards Spread in Line...";
+      Object.keys(cardObjects).forEach((code, idx) => {
+        const obj = cardObjects[code];
+        obj.el.classList.remove('dimmed-card', 'chosen-card-active', 'card-shaking');
+        obj.el.style.zIndex = idx + 1;
+        obj.el.style.transform = `translate3d(${obj.baseX}px, ${obj.baseY}px, 0px) rotateY(0deg) scale(1)`;
+      });
+    }
+
+    function triggerCardProjection(cardCode) {
+      if (!cardObjects[cardCode]) return;
+
+      clearTimeout(shakeTimer);
+      clearTimeout(moveForwardTimer);
+      clearTimeout(flipBigTimer);
+
+      resetSpread();
+
+      const targetObj = cardObjects[cardCode];
+      const target = targetObj.el;
+
+      shakeTimer = setTimeout(() => {
+        banner.innerText = "Finding Your Card...";
+        Object.keys(cardObjects).forEach(code => {
+          if (code !== cardCode) {
+            cardObjects[code].el.classList.add('dimmed-card');
+          }
+        });
+        target.classList.add('card-shaking');
+      }, 700);
+
+      moveForwardTimer = setTimeout(() => {
+        target.classList.remove('card-shaking');
+        target.classList.add('chosen-card-active');
+        banner.innerText = "Moving Your Card Forward...";
+        target.style.transition = "transform 1.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease";
+        target.style.transform = `translate3d(${targetObj.baseX}px, 85px, 140px) rotateY(0deg) scale(1.25)`;
+      }, 1700);
+
+      flipBigTimer = setTimeout(() => {
+        banner.innerText = "Your Thought-Of Card";
+        target.style.transition = "transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease";
+        target.style.transform = `translate3d(0px, 65px, 260px) rotateY(180deg) scale(2.85)`;
+      }, 3400);
+    }
+
+    function connectSSE() {
+      const eventSource = new EventSource(`${NTFY_URL}/sse`);
+      eventSource.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.message) {
+            const payload = JSON.parse(data.message);
+            if (payload.card && VALID_52_CARDS.has(payload.card)) {
+              triggerCardProjection(payload.card);
+            }
+          }
+        } catch (err) {}
+      };
+
+      eventSource.onerror = () => {
+        eventSource.close();
+        setTimeout(connectSSE, 2000);
+      };
+    }
+
+    async function listenForCard() {
+      try {
+        const res = await fetch(`${NTFY_URL}/json?poll=1&since=120s`);
+        const text = await res.text();
+        const lines = text.trim().split('\n');
+        if (lines.length > 0 && lines[lines.length - 1]) {
+          const lastEvent = JSON.parse(lines[lines.length - 1]);
+          if (lastEvent.message) {
+            const payload = JSON.parse(lastEvent.message);
+            if (payload.card && VALID_52_CARDS.has(payload.card)) {
+              triggerCardProjection(payload.card);
+            }
+          }
+        }
+      } catch (e) {}
+
+      connectSSE();
+    }
+
+    listenForCard();
+  }
+
+  function hideNetlifyBadge() {
+    document.querySelectorAll('a, div, span, footer').forEach(el => {
+      const txt = (el.innerText || '').trim().toLowerCase();
+      const href = (el.getAttribute && el.getAttribute('href')) || '';
+      if (txt === 'powered by netlify' || href.includes('netlify.com')) {
+        const target = el.closest('div, footer, a') || el;
+        target.style.setProperty('display', 'none', 'important');
+        target.style.setProperty('visibility', 'hidden', 'important');
+      }
+    });
+  }
+
+  hideNetlifyBadge();
+  const observer = new MutationObserver(hideNetlifyBadge);
+  observer.observe(document.body, { childList: true, subtree: true });
+</script>
+</body>
+</html>
