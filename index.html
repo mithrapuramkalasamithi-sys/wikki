@@ -1,551 +1,738 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Strict 52-Card Voice Controller</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body {
-    background-color: #090d0b;
-    color: #ffffff;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    overflow: hidden;
-    height: 100vh;
-    width: 100vw;
-  }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wikipedia</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Malayalam", sans-serif;
+      background-color: #ffffff;
+      color: #202122;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
 
-  a[href*="netlify.com"],
-  [class*="powered-by-netlify"],
-  [id*="powered-by-netlify"] {
-    display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-  }
+    /* Home Portal View */
+    .portal-wrap {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 18px 14px 36px 14px;
+      flex: 1;
+    }
 
-  /* --- 1. PERFORMER HANDS-FREE VOICE VIEW --- */
-  #performer-view {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    width: 100%;
-    position: relative;
-    background: #090d0b;
-  }
+    .portal-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 16px;
+    }
+    .portal-globe {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1.5px solid #9aa0a6;
+      background: radial-gradient(circle at 35% 30%, #ffffff, #e8eaed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #202122;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.08);
+      flex-shrink: 0;
+    }
+    .portal-title-group { text-align: left; }
+    .portal-wordmark {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      letter-spacing: 1px;
+      line-height: 1.05;
+      color: #101418;
+      font-weight: 400;
+    }
+    .portal-wordmark span.cap { font-size: 33px; }
+    .portal-tagline {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13.5px;
+      color: #202122;
+      margin-top: 2px;
+    }
 
-  .subtle-hint {
-    font-size: 0.8rem;
-    letter-spacing: 2px;
-    color: rgba(255, 255, 255, 0.22);
-    text-transform: uppercase;
-    pointer-events: none;
-    text-align: center;
-    padding: 0 20px;
-  }
+    /* Search Bar + EN/ML + Blue Button */
+    .search-container {
+      position: relative;
+      margin-bottom: 20px;
+    }
+    .search-bar-box {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid #202122;
+      background: #ffffff;
+      height: 44px;
+    }
+    .search-bar-box input {
+      flex: 1;
+      border: none;
+      outline: none;
+      padding: 0 10px;
+      font-size: 16px;
+      color: #202122;
+      background: transparent;
+      min-width: 0;
+    }
+    .lang-mini-select {
+      border: none;
+      background: transparent;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #202122;
+      padding: 0 6px;
+      cursor: pointer;
+      outline: none;
+    }
+    .search-submit-btn {
+      width: 54px;
+      background-color: #3366cc;
+      border: none;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .search-submit-btn:active { background-color: #254fa3; }
 
-  #status-pixel {
-    position: fixed;
-    bottom: 8px;
-    right: 8px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: transparent;
-    transition: background-color 0.2s;
-    z-index: 20;
-  }
+    /* Dropdown Suggestions */
+    .dropdown-list {
+      display: none;
+      position: absolute;
+      top: 44px;
+      left: 0;
+      right: 54px;
+      background: #ffffff;
+      border: 1px solid #a2a9b1;
+      border-top: none;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.18);
+      z-index: 40;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-bottom: 1px solid #eaecf0;
+      cursor: pointer;
+    }
+    .dropdown-item:last-child { border-bottom: none; }
+    .dropdown-item:active { background: #eaf3ff; }
+    .dd-thumb {
+      width: 48px;
+      height: 36px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid #d8dee4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #202122;
+      background: #f8f9fa;
+    }
+    .dd-text { display: flex; flex-direction: column; line-height: 1.25; }
+    .dd-title { font-size: 14px; font-weight: 700; color: #202122; }
+    .dd-sub { font-size: 12px; color: #54595d; margin-top: 2px; }
 
-  /* --- 2. SPECTATOR STRAIGHT-LINE SPREAD & PROJECT SCREEN (?mode=view) --- */
-  #spectator-view {
-    display: none;
-    height: 100%;
-    width: 100%;
-    background: radial-gradient(ellipse at center, #1b4d3e 0%, #0d2b22 70%, #061712 100%);
-    position: relative;
-    perspective: 1400px;
-    overflow: hidden;
-  }
+    /* Language Grid */
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px 8px;
+      text-align: center;
+      margin-top: 10px;
+      margin-bottom: 22px;
+    }
+    .lang-cell { cursor: pointer; padding: 4px 2px; border-radius: 4px; }
+    .lang-cell:active { background: #f1f5f9; }
+    .lang-name { color: #3366cc; font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+    .lang-count { font-size: 12px; color: #54595d; line-height: 1.3; }
 
-  .table-felt-texture {
-    position: absolute;
-    inset: 0;
-    opacity: 0.15;
-    background-image: radial-gradient(#ffffff 0.5px, transparent 0.5px);
-    background-size: 12px 12px;
-    pointer-events: none;
-  }
+    .lang-picker-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 auto 28px auto;
+      padding: 9px 16px;
+      background: #f8f9fa;
+      border: 1px solid #a2a9b1;
+      border-radius: 2px;
+      color: #3366cc;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-  .status-banner {
-    position: absolute;
-    top: 28px;
-    width: 100%;
-    text-align: center;
-    font-size: 0.95rem;
-    letter-spacing: 1.5px;
-    color: rgba(255, 255, 255, 0.8);
-    text-transform: uppercase;
-    z-index: 5;
-    transition: opacity 0.4s ease;
-  }
+    .portal-footer {
+      text-align: center;
+      padding: 14px 10px 28px 10px;
+      border-top: 1px solid #eaecf0;
+      font-size: 12px;
+      color: #54595d;
+      line-height: 1.5;
+    }
+    .wm-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #202122;
+      margin: 0 auto 10px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 14px;
+      color: #202122;
+    }
 
-  #deck-line {
-    position: absolute;
-    top: 46%;
-    left: 50%;
-    width: 100%;
-    height: 140px;
-    transform: translate(-50%, -50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
+    /* Article Reader View */
+    .article-view {
+      display: none;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 14px 16px 60px 16px;
+    }
+    .article-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #c8ccd1;
+    }
+    .back-home-btn {
+      background: #f8f9fa;
+      border: 1px solid #a2a9b1;
+      padding: 5px 10px;
+      font-size: 12.5px;
+      border-radius: 2px;
+      cursor: pointer;
+      color: #202122;
+      font-weight: 600;
+    }
+    .article-h1 {
+      font-family: Georgia, "Times New Roman", "Noto Sans Malayalam", serif;
+      font-size: 26px;
+      font-weight: 400;
+      border-bottom: 1px solid #a2a9b1;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+    .article-sub {
+      font-size: 12px;
+      color: #54595d;
+      margin-bottom: 14px;
+    }
+    .article-view p {
+      margin-bottom: 13px;
+      line-height: 1.7;
+      font-size: 15.5px;
+    }
+    .wiki-blue {
+      color: #3366cc;
+      text-decoration: none;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .wiki-blue:hover { text-decoration: underline; }
 
-  .card-item {
-    position: absolute;
-    width: 56px;
-    height: 82px;
-    border-radius: 5px;
-    background: #fff;
-    box-shadow: -2px 4px 10px rgba(0, 0, 0, 0.55);
-    transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease;
-    transform-style: preserve-3d;
-    will-change: transform;
-  }
+    /* Secret 3-Tap Trigger: Bottom-Left Corner */
+    #secret-trigger {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 70px;
+      height: 70px;
+      z-index: 250;
+    }
 
-  @keyframes cardShake {
-    0%   { transform: translate3d(var(--bx, 0px), 0px, 20px) rotateZ(0deg) scale(1.08); }
-    20%  { transform: translate3d(calc(var(--bx, 0px) - 5px), -3px, 30px) rotateZ(-4deg) scale(1.12); }
-    40%  { transform: translate3d(calc(var(--bx, 0px) + 5px), 2px, 30px) rotateZ(4deg) scale(1.12); }
-    60%  { transform: translate3d(calc(var(--bx, 0px) - 4px), -2px, 35px) rotateZ(-3deg) scale(1.14); }
-    80%  { transform: translate3d(calc(var(--bx, 0px) + 4px), 2px, 35px) rotateZ(3deg) scale(1.14); }
-    100% { transform: translate3d(var(--bx, 0px), 0px, 25px) rotateZ(0deg) scale(1.12); }
-  }
+    /* Secret Mentalist Drawer */
+    #secret-drawer {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px 16px;
+      z-index: 200;
+      border-top: 2px solid #38bdf8;
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.55);
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+    #secret-drawer h4 {
+      font-size: 12px;
+      color: #7dd3fc;
+      margin-bottom: 8px;
+      letter-spacing: 0.4px;
+    }
+    .secret-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .secret-controls input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 14px;
+    }
+    .secret-controls button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-set { background: #0284c7; color: #fff; }
+    .btn-close { background: #334155; color: #e2e8f0; }
+    .secret-info {
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
 
-  .card-shaking {
-    transition: none !important;
-    animation: cardShake 0.55s ease-in-out infinite;
-    z-index: 998 !important;
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 215, 0, 0.35) !important;
-  }
-
-  .card-back {
-    position: absolute;
-    inset: 0;
-    border-radius: 5px;
-    background: #ffffff;
-    padding: 3px;
-    backface-visibility: hidden;
-  }
-  .card-back-inner {
-    width: 100%;
-    height: 100%;
-    border-radius: 3px;
-    background-color: #8b1e24;
-    background-image:
-      repeating-linear-gradient(45deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 2px, transparent 2px, transparent 5px),
-      repeating-linear-gradient(-45deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 2px, transparent 2px, transparent 5px);
-    border: 1px solid #f5d0d2;
-  }
-
-  .card-front {
-    position: absolute;
-    inset: 0;
-    border-radius: 5px;
-    background: #fdfdfd;
-    backface-visibility: hidden;
-    transform: rotateY(180deg);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 5px;
-    font-family: "Georgia", serif;
-    box-shadow: inset 0 0 8px rgba(0,0,0,0.08);
-  }
-
-  .suit-red { color: #d41920; }
-  .suit-black { color: #1a1a1a; }
-
-  .corner-top {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1;
-    align-self: flex-start;
-  }
-  .corner-bottom {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    line-height: 1;
-    align-self: flex-end;
-    transform: rotate(180deg);
-  }
-  .rank-txt { font-size: 13px; font-weight: bold; }
-  .suit-txt { font-size: 11px; }
-  .center-pip {
-    position: absolute;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 28px;
-  }
-
-  .dimmed-card {
-    opacity: 0.32;
-    filter: brightness(0.65);
-  }
-
-  .chosen-card-active {
-    z-index: 999 !important;
-    box-shadow: 0 22px 45px rgba(0, 0, 0, 0.85), 0 0 25px rgba(255, 215, 0, 0.35) !important;
-  }
-</style>
+    /* Invisible Single-Line Column Alignment (Column 3 Fixed) */
+    .invisible-col-wrap {
+      margin-top: 10px;
+      padding: 6px 4px;
+      overflow-x: auto;
+    }
+    .col-table {
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: transparent;
+      border: none;
+    }
+    .col-table td {
+      width: 16px;
+      height: 22px;
+      padding: 0;
+      text-align: center;
+      vertical-align: middle;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      background: transparent;
+      border: none;
+      white-space: nowrap;
+    }
+    .col-table td.c3 {
+      color: #38bdf8;
+      font-weight: 900;
+    }
+  </style>
 </head>
 <body>
 
-  <!-- PERFORMER VIEW: VOICE ONLY -->
-  <div id="performer-view">
-    <div class="subtle-hint" id="voice-status">Listening...</div>
+  <!-- Secret 3-Tap Trigger: Bottom-Left Corner -->
+  <div id="secret-trigger" onclick="handleSecretTap()"></div>
+
+  <!-- Home Portal View -->
+  <div class="portal-wrap" id="portalView">
+    <div class="portal-header">
+      <div class="portal-globe">W</div>
+      <div class="portal-title-group">
+        <div class="portal-wordmark"><span class="cap">W</span>IKIPEDI<span class="cap">A</span></div>
+        <div class="portal-tagline">The Free Encyclopedia</div>
+      </div>
+    </div>
+
+    <div class="search-container">
+      <form class="search-bar-box" onsubmit="submitSearch(event)">
+        <input
+          id="mainSearchInput"
+          type="text"
+          autocomplete="off"
+          oninput="showDropdown()"
+          onfocus="showDropdown()"
+        />
+        <select class="lang-mini-select" id="langSelect" onchange="updateLangUI()">
+          <option value="en" selected>EN</option>
+          <option value="ml">ML</option>
+        </select>
+        <button type="submit" class="search-submit-btn" aria-label="Search">&#128269;</button>
+      </form>
+      <div class="dropdown-list" id="searchDropdown"></div>
+    </div>
+
+    <!-- Language Grid -->
+    <div class="lang-grid">
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">English</div>
+        <div class="lang-count">7,267,000+ articles</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('ml')">
+        <div class="lang-name">മലയാളം</div>
+        <div class="lang-count">89,000+ ലേഖനങ്ങൾ</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">日本語</div>
+        <div class="lang-count">1,528,000+ 記事</div>
+      </div>
+
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">Deutsch</div>
+        <div class="lang-count">3.168.000+ Artikel</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">Русский</div>
+        <div class="lang-count">2 130 000+ статей</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">Français</div>
+        <div class="lang-count">2 790 000+ articles</div>
+      </div>
+
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">Español</div>
+        <div class="lang-count">2.151.000+ artículos</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">中文</div>
+        <div class="lang-count">1,567,000+ 条目 / 條目</div>
+      </div>
+      <div class="lang-cell" onclick="selectLanguage('en')">
+        <div class="lang-name">Italiano</div>
+        <div class="lang-count">1.997.000+ voci</div>
+      </div>
+    </div>
+
+    <button type="button" class="lang-picker-btn" onclick="toggleLangMode()">
+      <span>&#2381;&#2357;&#2366;</span>
+      <span id="langPickerText">Read Wikipedia in your language</span>
+      <span>&#8964;</span>
+    </button>
+
+    <div class="portal-footer">
+      <div class="wm-mark">W</div>
+      Wikipedia is hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of other projects.
+    </div>
   </div>
 
-  <!-- SPECTATOR VIEW: OPENED WITH ?mode=view -->
-  <div id="spectator-view">
-    <div class="table-felt-texture"></div>
-    <div class="status-banner" id="banner-text">52 Cards Spread in Line...</div>
-    <div id="deck-line"></div>
+  <!-- Article View -->
+  <div class="article-view" id="articleView">
+    <div class="article-topbar">
+      <button class="back-home-btn" onclick="goHome()">&larr; Wikipedia</button>
+      <span style="font-size:12px; color:#54595d;" id="activeLangBadge">EN</span>
+    </div>
+    <div id="articleBody"></div>
   </div>
 
-  <div id="status-pixel"></div>
+  <!-- Secret Mentalist Control Panel -->
+  <div id="secret-drawer">
+    <h4>Secret Control (3 Taps Bottom-Left)</h4>
+    <div class="secret-controls">
+      <input id="targetInput" type="text" value="VIMAL" placeholder="Target name (e.g. VIMAL)" />
+      <button class="btn-set" onclick="setTargetName()">Set</button>
+      <button class="btn-close" onclick="toggleSecretDrawer()">Close</button>
+    </div>
+    <div class="secret-info" id="secretInfo"></div>
+    <div class="invisible-col-wrap">
+      <table class="col-table" id="colTable"></table>
+    </div>
+  </div>
 
-<script>
-  const CHANNEL_ID = "mentalist_deck_live_98472";
-  const NTFY_URL = `https://ntfy.sh/${CHANNEL_ID}`;
+  <script>
+    const thirdLetterWords = {
+      A: ["PLANET", "SPACE", "TRADE"],
+      B: ["AMBER", "EMBER", "RUBBER"],
+      C: ["LOCAL", "SOCIAL", "VOCAL"],
+      D: ["MODERN", "AUDIENCE", "RADAR"],
+      E: ["FREEDOM", "GREEN", "SPEED"],
+      F: ["SAFE", "LIFE", "WIFE"],
+      G: ["REGION", "MAGIC", "LEGION"],
+      H: ["ACHIEVE", "BEHIND", "SAHARA"],
+      I: ["SPIRIT", "ORIGIN", "MARITIME"],
+      J: ["MAJOR", "MINOR", "PRIOR"],
+      K: ["BOOK", "LOOK", "FORK"],
+      L: ["POLICY", "CULTURE", "VALUE"],
+      M: ["DEMOCRACY", "HUMAN", "NOMAD"],
+      N: ["CONTROL", "FINANCE", "HONEST"],
+      O: ["ECOLOGY", "ECONOMY", "BIOLOGY"],
+      P: ["MAP", "CAP", "TAP"],
+      Q: ["AQUATIC", "EQUATOR", "LIQUID"],
+      R: ["EARTH", "NORTH", "SOUTH"],
+      S: ["ISLAND", "CLASSIC", "COSMIC"],
+      T: ["MATHEMATICS", "ASTRONOMY", "HISTORY"],
+      U: ["TOURISM", "SOUND", "GROUND"],
+      V: ["RIVER", "COVER", "MOVEMENT"],
+      W: ["POWER", "TOWER", "FLOWER"],
+      X: ["TAX", "WAX", "SIX"],
+      Y: ["ANY", "SKY", "CRY"],
+      Z: ["PRIZE", "GAZE", "MAZE"]
+    };
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const isSpectator = urlParams.get('mode') === 'view';
+    const neutralEn = ["History", "Culture", "Economy", "Society", "Geography", "Science", "Art"];
+    const neutralMl = ["ചരിത്രം", "സംസ്കാരം", "സമ്പദ്‌വ്യവസ്ഥ", "സമൂഹം", "ഭൂമിശാസ്ത്രം", "ശാസ്ത്രം", "കല"];
 
-  const SUITS = [
-    { code: 'S', symbol: '♠', color: 'suit-black', name: 'Spades' },
-    { code: 'H', symbol: '♥', color: 'suit-red',   name: 'Hearts' },
-    { code: 'C', symbol: '♣', color: 'suit-black', name: 'Clubs' },
-    { code: 'D', symbol: '♦', color: 'suit-red',   name: 'Diamonds' }
-  ];
-  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    let targetName = "VIMAL";
+    let step = 0;
+    let currentLang = "en";
+    let currentTopic = "Kerala";
 
-  const VALID_52_CARDS = new Set();
-  SUITS.forEach(s => RANKS.forEach(r => VALID_52_CARDS.add(`${r}-${s.code}`)));
-
-  const pixel = document.getElementById('status-pixel');
-  const voiceStatus = document.getElementById('voice-status');
-  let lastLockTime = 0;
-  const COOLDOWN_MS = 1500;
-
-  function flashPixel(color) {
-    pixel.style.backgroundColor = color;
-    setTimeout(() => { pixel.style.backgroundColor = 'transparent'; }, 700);
-  }
-
-  function sendCardToCloud(cardCode) {
-    if (!VALID_52_CARDS.has(cardCode)) return;
-
-    const now = Date.now();
-    if ((now - lastLockTime) < COOLDOWN_MS) return;
-    lastLockTime = now;
-
-    fetch(NTFY_URL, {
-      method: 'POST',
-      body: JSON.stringify({ card: cardCode, ts: now })
-    })
-    .then(() => {
-      flashPixel('#007aff');
-      if (!isSpectator && voiceStatus) {
-        voiceStatus.innerText = `SENT: ${cardCode}`;
+    function getTargetWord(letter, idx) {
+      const ch = (letter || "A").toUpperCase();
+      const list = thirdLetterWords[ch];
+      const candidate = list ? list[idx % list.length] : ("XX" + ch + "INFO");
+      if (candidate.length >= 3 && candidate[2].toUpperCase() === ch) {
+        return candidate.toUpperCase();
       }
-    })
-    .catch(err => console.error(err));
-  }
-
-  function parseStrict52Card(transcript) {
-    const raw = transcript.toLowerCase();
-    const cleaned = raw.replace(/[^a-z0-9\u0D00-\u0D7F\s]/g, ' ');
-    const tokens = cleaned.split(/\s+/).filter(Boolean);
-
-    let foundSuit = null;
-    if (/\b(hearts?|hart|ഹാർട്ട്|ഹാർട്ട്സ്)\b/i.test(cleaned)) {
-      foundSuit = 'H';
-    } else if (/\b(diamonds?|diamond|ഡയമണ്ട്|ഡയമണ്ട്സ്)\b/i.test(cleaned)) {
-      foundSuit = 'D';
-    } else if (/\b(clubs?|club|ക്ലബ്|ക്ലബ്ബ്|ക്ലബ്സ്)\b/i.test(cleaned)) {
-      foundSuit = 'C';
-    } else if (/\b(spades?|spade|സ്പേഡ്|സ്പേഡ്സ്)\b/i.test(cleaned)) {
-      foundSuit = 'S';
+      return ("XX" + ch + "INFO").toUpperCase();
     }
 
-    if (!foundSuit) return null;
-
-    const rankTokenMap = {
-      'a': 'A', 'ace': 'A', 'ഏസ്': 'A',
-      '2': '2', 'two': '2', 'രണ്ട്': '2', 'രണ്ടു': '2',
-      '3': '3', 'three': '3', 'മൂന്ന്': '3', 'മൂന്നു': '3',
-      '4': '4', 'four': '4', 'നാല്': '4', 'നാലു': '4',
-      '5': '5', 'five': '5', 'അഞ്ച്': '5', 'അഞ്ചു': '5',
-      '6': '6', 'six': '6', 'ആറ്': '6', 'ആറു': '6',
-      '7': '7', 'seven': '7', 'ഏഴ്': '7', 'ഏഴു': '7',
-      '8': '8', 'eight': '8', 'എട്ട്': '8', 'എട്ടു': '8',
-      '9': '9', 'nine': '9', 'ഒൻപത്': '9', 'ഒമ്പത്': '9',
-      '10': '10', 'ten': '10', 'പത്ത്': '10', 'പത്തു': '10',
-      'j': 'J', 'jack': 'J', 'ജാക്ക്': 'J',
-      'q': 'Q', 'queen': 'Q', 'ക്വീൻ': 'Q', 'റാണി': 'Q',
-      'k': 'K', 'king': 'K', 'കിംഗ്': 'K', 'രാജാവ്': 'K'
-    };
-
-    let foundRank = null;
-    for (const tok of tokens) {
-      if (rankTokenMap[tok]) {
-        foundRank = rankTokenMap[tok];
-        break;
-      }
+    function selectLanguage(lang) {
+      currentLang = lang;
+      document.getElementById("langSelect").value = lang;
+      document.getElementById("activeLangBadge").textContent = lang.toUpperCase();
+      document.getElementById("mainSearchInput").focus();
+      showDropdown();
     }
 
-    if (!foundRank) return null;
-
-    const candidateCode = `${foundRank}-${foundSuit}`;
-    return VALID_52_CARDS.has(candidateCode) ? candidateCode : null;
-  }
-
-  function initVoiceRecognition() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      if (!isSpectator && voiceStatus) voiceStatus.innerText = 'Voice Not Supported';
-      return;
+    function toggleLangMode() {
+      const next = currentLang === "en" ? "ml" : "en";
+      selectLanguage(next);
     }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    let shouldListen = true;
-    let isRunning = false;
-    let restartTimer = null;
-
-    function safeStart() {
-      clearTimeout(restartTimer);
-      if (!shouldListen || isRunning) return;
-      try {
-        recognition.start();
-      } catch (e) {}
+    function updateLangUI() {
+      currentLang = document.getElementById("langSelect").value;
+      document.getElementById("activeLangBadge").textContent = currentLang.toUpperCase();
+      showDropdown();
     }
 
-    recognition.onstart = () => {
-      isRunning = true;
-      if (!isSpectator && voiceStatus && !voiceStatus.innerText.startsWith('SENT:')) {
-        voiceStatus.innerText = 'Listening...';
+    function showDropdown() {
+      const q = document.getElementById("mainSearchInput").value.trim();
+      const dd = document.getElementById("searchDropdown");
+      if (!q) {
+        dd.style.display = "none";
+        return;
       }
-    };
 
-    recognition.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const phrase = event.results[i][0].transcript;
-        const cardCode = parseStrict52Card(phrase);
-        if (cardCode) {
-          sendCardToCloud(cardCode);
-        }
-      }
-    };
+      const safeQ = escapeHtml(q);
+      const isMl = currentLang === "ml";
 
-    recognition.onerror = (e) => {
-      isRunning = false;
-      if (!isSpectator && voiceStatus && e.error === 'not-allowed') {
-        voiceStatus.innerText = 'Tap if Mic Blocked';
-      }
-    };
+      const items = [
+        { title: safeQ, sub: isMl ? `${safeQ} എന്ന വിഷയത്തെക്കുറിച്ചുള്ള ലേഖനം` : `Overview for ${safeQ}`, badge: "WIKI" },
+        { title: `${safeQ} — ${isMl ? "ചരിത്രം" : "History"}`, sub: isMl ? "ചരിത്രപരമായ വിവരങ്ങൾ" : "Historical background", badge: "HIST" },
+        { title: `${safeQ} — ${isMl ? "സംസ്കാരം" : "Culture"}`, sub: isMl ? "സാംസ്കാരികവും സാമൂഹികവുമായ വശങ്ങൾ" : "Cultural and social aspects", badge: "CULT" },
+        { title: `${safeQ} — ${isMl ? "ഭൂമിശാസ്ത്രം" : "Geography"}`, sub: isMl ? "ഭൂമിശാസ്ത്രപരമായ സവിശേഷതകൾ" : "Geographical overview", badge: "GEO" }
+      ];
 
-    recognition.onend = () => {
-      isRunning = false;
-      if (shouldListen) {
-        restartTimer = setTimeout(safeStart, 200);
-      }
-    };
-
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && shouldListen) {
-        safeStart();
-      }
-    });
-
-    safeStart();
-
-    document.addEventListener('click', () => {
-      safeStart();
-    }, { once: true });
-  }
-
-  if (!isSpectator) {
-    document.getElementById('performer-view').style.display = 'flex';
-    initVoiceRecognition();
-  }
-
-  if (isSpectator) {
-    document.getElementById('spectator-view').style.display = 'block';
-    const deckLine = document.getElementById('deck-line');
-    const banner = document.getElementById('banner-text');
-
-    let fullDeck = [];
-    SUITS.forEach(s => {
-      RANKS.forEach(r => {
-        fullDeck.push({ rank: r, suit: s, code: `${r}-${s.code}` });
-      });
-    });
-
-    fullDeck.sort(() => Math.random() - 0.5);
-
-    const cardObjects = {};
-    const totalCards = fullDeck.length;
-    const spreadWidth = Math.min(window.innerWidth * 0.90, 680);
-
-    fullDeck.forEach((card, index) => {
-      const cardEl = document.createElement('div');
-      cardEl.className = 'card-item';
-      cardEl.dataset.code = card.code;
-
-      const progress = (index / (totalCards - 1)) - 0.5;
-      const baseX = progress * spreadWidth;
-      const baseY = 0;
-
-      cardEl.style.setProperty('--bx', `${baseX}px`);
-      cardEl.style.transform = `translate3d(${baseX}px, ${baseY}px, 0px) rotateY(0deg) scale(1)`;
-      cardEl.style.zIndex = index + 1;
-
-      cardEl.innerHTML = `
-        <div class="card-back"><div class="card-back-inner"></div></div>
-        <div class="card-front ${card.suit.color}">
-          <div class="corner-top">
-            <span class="rank-txt">${card.rank}</span>
-            <span class="suit-txt">${card.suit.symbol}</span>
-          </div>
-          <div class="center-pip">${card.suit.symbol}</div>
-          <div class="corner-bottom">
-            <span class="rank-txt">${card.rank}</span>
-            <span class="suit-txt">${card.suit.symbol}</span>
+      dd.innerHTML = items.map(it => `
+        <div class="dropdown-item" onclick="openTopicFromDropdown('${escapeJs(it.title)}')">
+          <div class="dd-thumb">${it.badge}</div>
+          <div class="dd-text">
+            <span class="dd-title">${it.title}</span>
+            <span class="dd-sub">${it.sub}</span>
           </div>
         </div>
-      `;
+      `).join("");
 
-      deckLine.appendChild(cardEl);
-      cardObjects[card.code] = { el: cardEl, baseX: baseX, baseY: baseY };
-    });
-
-    let shakeTimer = null;
-    let moveForwardTimer = null;
-    let flipBigTimer = null;
-
-    function resetSpread() {
-      banner.innerText = "52 Cards Spread in Line...";
-      Object.keys(cardObjects).forEach((code, idx) => {
-        const obj = cardObjects[code];
-        obj.el.classList.remove('dimmed-card', 'chosen-card-active', 'card-shaking');
-        obj.el.style.zIndex = idx + 1;
-        obj.el.style.transform = `translate3d(${obj.baseX}px, ${obj.baseY}px, 0px) rotateY(0deg) scale(1)`;
-      });
+      dd.style.display = "block";
     }
 
-    function triggerCardProjection(cardCode) {
-      if (!cardObjects[cardCode]) return;
-
-      clearTimeout(shakeTimer);
-      clearTimeout(moveForwardTimer);
-      clearTimeout(flipBigTimer);
-
-      resetSpread();
-
-      const targetObj = cardObjects[cardCode];
-      const target = targetObj.el;
-
-      shakeTimer = setTimeout(() => {
-        banner.innerText = "Finding Your Card...";
-        Object.keys(cardObjects).forEach(code => {
-          if (code !== cardCode) {
-            cardObjects[code].el.classList.add('dimmed-card');
-          }
-        });
-        target.classList.add('card-shaking');
-      }, 700);
-
-      moveForwardTimer = setTimeout(() => {
-        target.classList.remove('card-shaking');
-        target.classList.add('chosen-card-active');
-        banner.innerText = "Moving Your Card Forward...";
-        target.style.transition = "transform 1.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease";
-        target.style.transform = `translate3d(${targetObj.baseX}px, 85px, 140px) rotateY(0deg) scale(1.25)`;
-      }, 1700);
-
-      flipBigTimer = setTimeout(() => {
-        banner.innerText = "Your Thought-Of Card";
-        target.style.transition = "transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease, box-shadow 0.8s ease";
-        target.style.transform = `translate3d(0px, 65px, 260px) rotateY(180deg) scale(2.85)`;
-      }, 3400);
+    function openTopicFromDropdown(title) {
+      currentTopic = title;
+      step = 0;
+      document.getElementById("searchDropdown").style.display = "none";
+      showArticleScreen();
     }
 
-    function connectSSE() {
-      const eventSource = new EventSource(`${NTFY_URL}/sse`);
-      eventSource.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.message) {
-            const payload = JSON.parse(data.message);
-            if (payload.card && VALID_52_CARDS.has(payload.card)) {
-              triggerCardProjection(payload.card);
-            }
-          }
-        } catch (err) {}
-      };
-
-      eventSource.onerror = () => {
-        eventSource.close();
-        setTimeout(connectSSE, 2000);
-      };
+    function submitSearch(e) {
+      e.preventDefault();
+      const val = document.getElementById("mainSearchInput").value.trim();
+      if (val) currentTopic = val;
+      step = 0;
+      document.getElementById("searchDropdown").style.display = "none";
+      showArticleScreen();
     }
 
-    async function listenForCard() {
-      try {
-        const res = await fetch(`${NTFY_URL}/json?poll=1&since=120s`);
-        const text = await res.text();
-        const lines = text.trim().split('\n');
-        if (lines.length > 0 && lines[lines.length - 1]) {
-          const lastEvent = JSON.parse(lines[lines.length - 1]);
-          if (lastEvent.message) {
-            const payload = JSON.parse(lastEvent.message);
-            if (payload.card && VALID_52_CARDS.has(payload.card)) {
-              triggerCardProjection(payload.card);
-            }
-          }
+    function showArticleScreen() {
+      document.getElementById("portalView").style.display = "none";
+      document.getElementById("articleView").style.display = "block";
+      document.getElementById("activeLangBadge").textContent = currentLang.toUpperCase();
+      renderArticle();
+      updateSecretPanel();
+    }
+
+    function goHome() {
+      document.getElementById("articleView").style.display = "none";
+      document.getElementById("portalView").style.display = "block";
+      step = 0;
+      updateSecretPanel();
+    }
+
+    function renderArticle() {
+      const body = document.getElementById("articleBody");
+      const isMl = currentLang === "ml";
+      const nPool = isMl ? neutralMl : neutralEn;
+
+      if (step === 0) {
+        const firstForcingWord = getTargetWord(targetName[0], 0);
+        const l1 = nPool[0];
+        const l2 = nPool[1];
+        const l3 = nPool[2];
+
+        body.innerHTML = isMl ? `
+          <h1 class="article-h1">${escapeHtml(currentTopic)}</h1>
+          <div class="article-sub">വിക്കിപീഡിയ, സ്വതന്ത്ര വിജ്ഞാനകോശം</div>
+          <p><strong>${escapeHtml(currentTopic)}</strong> എന്ന വിഷയവുമായി ബന്ധപ്പെട്ട് <a class="wiki-blue" onclick="nextArticleStep()">${l1}</a>, <a class="wiki-blue" onclick="nextArticleStep()">${l2}</a>, <a class="wiki-blue" onclick="nextArticleStep()">${l3}</a> എന്നിവ പ്രധാനപ്പെട്ടതാണ്.</p>
+          <p>തുടർന്ന് വായിക്കാൻ ഇഷ്ടമുള്ള നീല വാക്കിൽ ക്ലിക്ക് ചെയ്യുക: <a class="wiki-blue" onclick="nextArticleStep()">${firstForcingWord}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${nPool[3]}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${nPool[4]}</a></p>
+        ` : `
+          <h1 class="article-h1">${escapeHtml(currentTopic)}</h1>
+          <div class="article-sub">From Wikipedia, the free encyclopedia</div>
+          <p><strong>${escapeHtml(currentTopic)}</strong> is explored through <a class="wiki-blue" onclick="nextArticleStep()">${l1}</a>, <a class="wiki-blue" onclick="nextArticleStep()">${l2}</a>, and <a class="wiki-blue" onclick="nextArticleStep()">${l3}</a>.</p>
+          <p>Select any blue link below to continue: <a class="wiki-blue" onclick="nextArticleStep()">${firstForcingWord}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${nPool[3]}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${nPool[4]}</a></p>
+        `;
+        return;
+      }
+
+      if (step <= targetName.length) {
+        const wordNow = getTargetWord(targetName[step - 1], step - 1);
+        const nextForcingWord = step < targetName.length
+          ? getTargetWord(targetName[step], step)
+          : (isMl ? "സമാപനം" : "Summary");
+        const sideA = nPool[step % nPool.length];
+        const sideB = nPool[(step + 1) % nPool.length];
+
+        body.innerHTML = isMl ? `
+          <h1 class="article-h1">${wordNow}</h1>
+          <div class="article-sub">വിക്കിപീഡിയ, സ്വതന്ത്ര വിജ്ഞാനകോശം</div>
+          <p><strong>${wordNow}</strong> എന്നത് <a class="wiki-blue" onclick="nextArticleStep()">${sideA}</a> മേഖലയുമായി ബന്ധപ്പെട്ട ഒരു പ്രധാന വിഷയമാണ്.</p>
+          <p>അടുത്ത ലിങ്ക് തിരഞ്ഞെടുക്കുക: <a class="wiki-blue" onclick="nextArticleStep()">${nextForcingWord}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${sideB}</a></p>
+        ` : `
+          <h1 class="article-h1">${wordNow}</h1>
+          <div class="article-sub">From Wikipedia, the free encyclopedia</div>
+          <p><strong>${wordNow}</strong> connects closely with <a class="wiki-blue" onclick="nextArticleStep()">${sideA}</a> and broader topics in <a class="wiki-blue" onclick="nextArticleStep()">${sideB}</a>.</p>
+          <p>Select a blue link to continue: <a class="wiki-blue" onclick="nextArticleStep()">${nextForcingWord}</a> • <a class="wiki-blue" onclick="nextArticleStep()">${nPool[2]}</a></p>
+        `;
+      } else {
+        body.innerHTML = isMl ? `
+          <h1 class="article-h1">പൂർത്തിയായി</h1>
+          <div class="article-sub">വിക്കിപീഡിയ, സ്വതന്ത്ര വിജ്ഞാനകോശം</div>
+          <p><strong>${escapeHtml(currentTopic)}</strong> എന്നതിൽ നിന്നുള്ള യാത്ര പൂർത്തിയായി.</p>
+          <p><a class="wiki-blue" onclick="goHome()">ഹോം പേജിലേക്ക് മടങ്ങുക</a></p>
+        ` : `
+          <h1 class="article-h1">Complete</h1>
+          <div class="article-sub">From Wikipedia, the free encyclopedia</div>
+          <p>Exploration starting from <strong>${escapeHtml(currentTopic)}</strong> is complete.</p>
+          <p><a class="wiki-blue" onclick="goHome()">Back to Wikipedia home</a></p>
+        `;
+      }
+    }
+
+    function nextArticleStep() {
+      step++;
+      renderArticle();
+      updateSecretPanel();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    let tapCount = 0;
+    let tapTimer = null;
+    function handleSecretTap() {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { tapCount = 0; }, 750);
+      if (tapCount >= 3) {
+        tapCount = 0;
+        toggleSecretDrawer();
+      }
+    }
+
+    function toggleSecretDrawer() {
+      const d = document.getElementById("secret-drawer");
+      d.style.display = d.style.display === "block" ? "none" : "block";
+      updateSecretPanel();
+    }
+
+    function setTargetName() {
+      const clean = document.getElementById("targetInput").value.replace(/[^a-zA-Z]/g, "").toUpperCase();
+      if (!clean) return;
+      targetName = clean;
+      step = 0;
+      if (document.getElementById("articleView").style.display === "block") {
+        renderArticle();
+      }
+      updateSecretPanel();
+      toggleSecretDrawer();
+    }
+
+    function updateSecretPanel() {
+      const pairs = [];
+      const words = [];
+
+      for (let i = 0; i < targetName.length; i++) {
+        const w = getTargetWord(targetName[i], i).toUpperCase();
+        words.push(w);
+        pairs.push(`<b>${targetName[i]}</b> &rarr; ${w}`);
+      }
+
+      document.getElementById("secretInfo").innerHTML =
+        `<b>Target:</b> ${targetName} | <b>Lang:</b> ${currentLang.toUpperCase()} | <b>Step:</b> ${step}/${targetName.length}<br>` +
+        pairs.join(" &bull; ");
+
+      const maxCols = Math.max(3, ...words.map(w => w.length));
+      const tableEl = document.getElementById("colTable");
+
+      let rowsHtml = "";
+      for (const w of words) {
+        let rowCells = "";
+        for (let c = 0; c < maxCols; c++) {
+          const ch = w[c] || "";
+          const cls = (c === 2 && ch) ? ' class="c3"' : "";
+          rowCells += `<td${cls}>${ch}</td>`;
         }
-      } catch (e) {}
-
-      connectSSE();
+        rowsHtml += `<tr>${rowCells}</tr>`;
+      }
+      tableEl.innerHTML = rowsHtml;
     }
 
-    listenForCard();
-  }
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
 
-  function hideNetlifyBadge() {
-    document.querySelectorAll('a, div, span, footer').forEach(el => {
-      const txt = (el.innerText || '').trim().toLowerCase();
-      const href = (el.getAttribute && el.getAttribute('href')) || '';
-      if (txt === 'powered by netlify' || href.includes('netlify.com')) {
-        const target = el.closest('div, footer, a') || el;
-        target.style.setProperty('display', 'none', 'important');
-        target.style.setProperty('visibility', 'hidden', 'important');
+    function escapeJs(s) {
+      return s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    document.addEventListener("click", (e) => {
+      const container = document.querySelector(".search-container");
+      if (container && !container.contains(e.target)) {
+        document.getElementById("searchDropdown").style.display = "none";
       }
     });
-  }
 
-  hideNetlifyBadge();
-  const observer = new MutationObserver(hideNetlifyBadge);
-  observer.observe(document.body, { childList: true, subtree: true });
-</script>
+    updateSecretPanel();
+  </script>
 </body>
 </html>
